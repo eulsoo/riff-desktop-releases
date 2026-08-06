@@ -113,3 +113,31 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+  # draft 유지 감시 — 안전장치가 조용히 무력화되는 것을 막는다.
+  #
+  # 0.9.37~0.9.48이 예외 없이 빌드 종료 1~4분 뒤 draft에서 공개로 바뀌었다(actor는
+  # github-actions[bot]). 이 워크플로에는 공개 단계가 없고 electron-builder 26.15.3
+  # 전체에도 draft→공개 코드가 없다(PATCH도 draft:false도 없음). 주체를 특정하지 못했고,
+  # v0.9.49로 재현을 시도했을 때는 34분간 draft가 유지돼 재현되지 않았다.
+  #
+  # 원인을 모르는 채로 두되, 다시 벌어지면 빨간 X로 즉시 드러나게 한다. 공개는 자동
+  # 업데이트로 전원에게 전파되므로 모르고 지나가는 것이 가장 나쁘다.
+  # 주의: 빌드 직후 의도적으로 공개해도 이 잡은 실패한다 — 그 경우는 무시하면 된다.
+  verify-draft:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 5분 뒤에도 draft로 남아 있는지 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 300
+          DRAFT=$(gh release view "v${{ inputs.version }}" -R ${{ github.repository }} --json isDraft --jq '.isDraft')
+          echo "v${{ inputs.version }} isDraft=$DRAFT"
+          if [ "$DRAFT" != "true" ]; then
+            echo "::error::릴리스가 draft로 남아 있지 않다. 누군가/무언가가 공개했고, 자동 업데이트로 전파된다. 의도한 공개가 아니라면 즉시 draft로 되돌릴 것."
+            exit 1
+          fi
+          echo "draft 유지 확인됨"
