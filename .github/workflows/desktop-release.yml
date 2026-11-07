@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-latest]
+        os: [macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     # 공개 repo라 무료지만, notarization 행 등으로 잡이 매달리는 것 자체를 방지
     timeout-minutes: 45
